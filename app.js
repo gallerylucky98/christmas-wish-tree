@@ -1,3 +1,4 @@
+import { readAlbum, writeAlbum } from "./album.js";
 // ============================================================
 // app.js — MediaPipe 手势识别 + 全部 UI 交互
 // ============================================================
@@ -1072,12 +1073,46 @@ els.memoryBtn.addEventListener("click", openMemory);
 els.memoryClose.addEventListener("click", closeMemory);
 els.memoryScrim.addEventListener("click", closeMemory);
 
+const saveAlbum = $("memory-save");
+const saveStatus = $("memory-save-status");
+let pendingFiles = 0;
+let restoringAlbum = true;
+let savingAlbum = false;
+let albumRevision = 0;
+function updateSaveButton() {
+  saveAlbum.disabled = restoringAlbum || savingAlbum || pendingFiles > 0;
+}
+function albumChanged() {
+  albumRevision++;
+  if (!restoringAlbum) saveStatus.textContent = "有更改，记得保存";
+}
+bus.on("photo:added", albumChanged);
+bus.on("photo:removed", albumChanged);
+saveAlbum.addEventListener("click", async () => {
+  const revision = albumRevision;
+  savingAlbum = true;
+  updateSaveButton();
+  saveStatus.textContent = "正在保存…";
+  try {
+    await writeAlbum(photos);
+    saveStatus.textContent = revision === albumRevision ? "已保存到此设备" : "有新更改，请再次保存";
+  } catch {
+    saveStatus.textContent = "保存失败，请检查浏览器存储空间后重试";
+  } finally {
+    savingAlbum = false;
+    updateSaveButton();
+  }
+});
 /** 批量添加图片文件 */
 function addFiles(files) {
   let n = 0;
   for (const f of files) {
     if (!f.type.startsWith("image/")) continue;
     const reader = new FileReader();
+    pendingFiles++;
+    updateSaveButton();
+    reader.onloadend = () => { pendingFiles--; updateSaveButton(); };
+    reader.onerror = () => showToast("图片读取失败，请重新选择");
     reader.onload = (e) => {
       addPhoto(e.target.result, f.name.replace(/\.[^.]+$/, ""));
       n++;
@@ -1127,6 +1162,18 @@ async function loadLocalPhotos() {
   if (localPhotosLoaded) return;
   localPhotosLoaded = true;
   try {
+    const saved = await readAlbum();
+    if (Array.isArray(saved)) {
+      for (const {src, caption} of saved) addPhoto(src, caption);
+      saveStatus.textContent = "已恢复保存的相册";
+      restoringAlbum = false;
+      updateSaveButton();
+      return;
+    }
+  } catch {
+    saveStatus.textContent = "暂时无法读取本机相册";
+  }
+  try {
     const res = await fetch("./photos.json");
     if (!res.ok) return;
     const data = await res.json();
@@ -1144,6 +1191,9 @@ async function loadLocalPhotos() {
     if (added) setTimeout(() => showToast(`已把 ${added} 张照片挂上树 ✦`, 2600), 500);
   } catch (e) {
     console.warn("本地照片加载失败", e);
+  } finally {
+    restoringAlbum = false;
+    updateSaveButton();
   }
 }
 
@@ -1316,5 +1366,6 @@ document.addEventListener("keydown", (e) => {
 });
 
 console.log("✅ 全部交互已绑定");
+
 
 

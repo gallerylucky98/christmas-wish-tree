@@ -3074,3 +3074,4 @@ textarea:focus {
   .welcome-card { right: 12px; left: 12px; bottom: 108px; width: auto; }
 }
 .photo-pick-cursor {position:fixed;z-index:15;pointer-events:none;width:20px;height:20px;border:2px solid white;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 6px #352419}.photo-pick-cursor.on-photo {border-color:#ffda85;background:#ffda8540;box-shadow:0 0 12px #ffd885}
+.memory-panel__foot:has(#memory-save) {display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;letter-spacing:normal}.memory-panel__foot #memory-save {font-size:15px;flex-shrink:0;margin:0}.memory-panel__foot #memory-save:disabled {opacity:.55}
